@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>便利貼牆</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+        }
+        body {
+            background-color: #f0f2f5;
+            padding: 30px 20px;
+            color: #333;
+        }
+        .header {
+            max-width: 1000px;
+            margin: 0 auto 30px;
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            align-items: center;
+            gap: 15px;
+            background: #fff;
+            padding: 15px 25px;
+            border-radius: 12px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.06);
+        }
+        h1 {
+            font-size: 22px;
+            color: #2c3e50;
+        }
+        .controls {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+        .color-picker {
+            display: flex;
+            gap: 8px;
+        }
+        .color-btn {
+            width: 28px;
+            height: 28px;
+            border-radius: 50%;
+            border: 2px solid transparent;
+            cursor: pointer;
+            transition: transform 0.2s, border-color 0.2s;
+        }
+        .color-btn:hover {
+            transform: scale(1.1);
+        }
+        .color-btn.active {
+            border-color: #2c3e50;
+            transform: scale(1.15);
+        }
+        button.add-btn {
+            padding: 10px 18px;
+            background-color: #2c3e50;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-size: 15px;
+            cursor: pointer;
+            transition: background-color 0.2s;
+        }
+        button.add-btn:hover {
+            background-color: #1a252f;
+        }
+        .board {
+            max-width: 1000px;
+            margin: 0 auto;
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+            gap: 20px;
+        }
+        .note {
+            height: 220px;
+            padding: 16px;
+            border-radius: 8px;
+            box-shadow: 0 6px 15px rgba(0,0,0,0.08);
+            display: flex;
+            flex-direction: column;
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+        .note:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 8px 20px rgba(0,0,0,0.12);
+        }
+        .note-header {
+            display: flex;
+            justify-content: flex-end;
+            margin-bottom: 8px;
+        }
+        .delete-btn {
+            background: rgba(0, 0, 0, 0.1);
+            border: none;
+            width: 24px;
+            height: 24px;
+            border-radius: 50%;
+            color: #333;
+            font-size: 14px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: background 0.2s, color 0.2s;
+        }
+        .delete-btn:hover {
+            background: #e74c3c;
+            color: #fff;
+        }
+        .note textarea {
+            flex: 1;
+            width: 100%;
+            background: transparent;
+            border: none;
+            resize: none;
+            outline: none;
+            font-size: 16px;
+            line-height: 1.5;
+            color: #2c3e50;
+        }
+        .note textarea::placeholder {
+            color: rgba(0, 0, 0, 0.35);
+        }
+    </style>
+</head>
+<body>
+
+<div class="header">
+    <h1>便利貼牆</h1>
+    <div class="controls">
+        <div class="color-picker" id="color-picker">
+            <button class="color-btn active" data-color="#fff9c4" style="background-color: #fff9c4;" title="黃色"></button>
+            <button class="color-btn" data-color="#ffccbc" style="background-color: #ffccbc;" title="橘粉"></button>
+            <button class="color-btn" data-color="#c8e6c9" style="background-color: #c8e6c9;" title="淺綠"></button>
+            <button class="color-btn" data-color="#bbdefb" style="background-color: #bbdefb;" title="淺藍"></button>
+            <button class="color-btn" data-color="#e1bee7" style="background-color: #e1bee7;" title="淺紫"></button>
+        </div>
+        <button class="add-btn" id="add-btn">+ 新增便利貼</button>
+    </div>
+</div>
+
+<div class="board" id="board"></div>
+
+<script>
+    const board = document.getElementById('board');
+    const addBtn = document.getElementById('add-btn');
+    const colorBtns = document.querySelectorAll('.color-btn');
+
+    let selectedColor = '#fff9c4';
+    // 從 LocalStorage 讀取資料
+    let notes = JSON.parse(localStorage.getItem('sticky_notes')) || [];
+
+    // 選擇顏色事件
+    colorBtns.forEach(btn => {
+        btn.addEventListener('click', () => {
+            colorBtns.forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+            selectedColor = btn.dataset.color;
+        });
+    });
+
+    // 儲存至 LocalStorage
+    function saveNotes() {
+        localStorage.setItem('sticky_notes', JSON.stringify(notes));
+    }
+
+    // 渲染所有便利貼
+    function renderNotes() {
+        board.innerHTML = '';
+        notes.forEach((note, index) => {
+            const noteEl = document.createElement('div');
+            noteEl.className = 'note';
+            noteEl.style.backgroundColor = note.color;
+
+            const headerEl = document.createElement('div');
+            headerEl.className = 'note-header';
+
+            const deleteBtn = document.createElement('button');
+            deleteBtn.className = 'delete-btn';
+            deleteBtn.innerHTML = '✕';
+            deleteBtn.title = '刪除便利貼';
+            deleteBtn.onclick = () => deleteNote(index);
+
+            const textarea = document.createElement('textarea');
+            textarea.placeholder = '輸入內容...';
+            textarea.value = note.content;
+            // 即時監聽輸入並儲存
+            textarea.addEventListener('input', (e) => {
+                notes[index].content = e.target.value;
+                saveNotes();
+            });
+
+            headerEl.appendChild(deleteBtn);
+            noteEl.appendChild(headerEl);
+            noteEl.appendChild(textarea);
+            board.appendChild(noteEl);
+        });
+    }
+
+    // 新增便利貼
+    function addNote() {
+        notes.unshift({
+            content: '',
+            color: selectedColor
+        });
+        saveNotes();
+        renderNotes();
+        // 自動聚焦到最新新增的便利貼
+        const firstTextarea = board.querySelector('textarea');
+        if (firstTextarea) firstTextarea.focus();
+    }
+
+    // 刪除便利貼
+    function deleteNote(index) {
+        notes.splice(index, 1);
+        saveNotes();
+        renderNotes();
+    }
+
+    addBtn.addEventListener('click', addNote);
+
+    // 初次載入渲染
+    renderNotes();
+</script>
+
+</body>
+</html>
